@@ -117,9 +117,9 @@ main{position:fixed;inset:0 0 var(--sol);z-index:3;pointer-events:none}
 #cote{display:contents}
 #musique{width:min(200px,60vw)}
 #musique iframe{display:block;width:100%;aspect-ratio:16/9;border:3px solid #fff;border-radius:14px;background:#170b52}
-#musique a{display:flex;align-items:center;gap:12px;background:#fff;color:var(--encre);border-radius:16px;padding:9px 18px 9px 10px;text-decoration:none;text-align:left;line-height:1.2;width:max-content}
-#musique:has(a){width:auto}
-#musique a svg{width:46px;height:46px;flex:none}
+#musique a,#musique button{border:0;cursor:pointer;display:flex;align-items:center;gap:12px;background:#fff;color:var(--encre);border-radius:16px;padding:9px 18px 9px 10px;text-decoration:none;text-align:left;line-height:1.2;width:max-content}
+#musique:has(a,button){width:auto}
+#musique a svg,#musique button svg{width:46px;height:46px;flex:none}
 #musique b,#musique small,#rdv b,#rdv small{display:block}
 #musique small{font-size:14px}
 #rdv{padding:9px 28px 6px;text-align:left}
@@ -380,15 +380,24 @@ non.addEventListener('click',e=>{e.preventDefault();fuit(e.detail?e:null)});
 
 /* ---------- Accepter ---------- */
 const VID='NmvVhovjJI0';
-// Le lecteur est chargé d'avance et caché : le clic sur Accepter suffit alors à lancer le son, même sur mobile.
-let lecteur=null,pret=false,voulu=false,joue=false;
-const joueSon=()=>{if(voulu&&pret&&!joue)try{lecteur.playVideo()}catch{}};
-if(document.documentElement.dataset.music==='player'){
- $('musique').innerHTML='<div id="yt"></div>';
+// La musique est le fichier musique.mp3, posé à côté de index.html. S'il est introuvable, le lecteur YouTube prend le relais.
+let son=null,lecteur=null,pret=false,voulu=false,joue=false;
+const joueSon=()=>{if(!voulu||joue)return;if(son)son.play().catch(()=>{});else if(pret)try{lecteur.playVideo()}catch{}};
+function youtube(){
+ if(!son)return;son=null;$('musique').innerHTML='<div id="yt"></div>';
  window.onYouTubeIframeAPIReady=()=>{lecteur=new YT.Player('yt',{videoId:VID,playerVars:{playsinline:1,rel:0,origin:location.origin},events:{onReady:()=>{pret=true;joueSon()},onStateChange:e=>{if(e.data===1)joue=true}}})};
  const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.append(sc);
+}
+if(document.documentElement.dataset.music==='player'){
+ $('musique').innerHTML='<button id="disque" aria-label="Lancer ou mettre en pause See You Again"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23" fill="#ff3d86"/><path id="icone" d="M18 13.5v19l15-9.500z" fill="#fff"/></svg><span><b>See You Again</b><small>Tyler, The Creator</small></span></button>';
+ son=new Audio();son.preload='auto';son.addEventListener('error',youtube);
+ const ic=()=>$('icone')?.setAttribute('d',son&&!son.paused?'M15 13h6v20h-6zM25 13h6v20h-6z':'M18 13.5v19l15-9.500z');
+ for(const t of['play','pause','ended'])son.addEventListener(t,ic);
+ son.addEventListener('playing',()=>{joue=true});
+ $('disque').addEventListener('click',()=>{if(son.paused)son.play().catch(()=>{});else son.pause()});
+ son.src='musique.mp3';
  // si le navigateur bloque malgré tout, le prochain toucher de l'écran lance la musique
- for(const t of['pointerup','click','keydown'])addEventListener(t,joueSon);
+ for(const t of['pointerup','keydown'])addEventListener(t,e=>{if(!e.target.closest?.('#disque'))joueSon()});
 }else $('musique').remove();
 const musique=()=>{voulu=true;joueSon()};
 const salve=(x,y,n,f)=>{for(let i=0;i<n;i++){const a=R(0,TAU),v=R(80,820)*f;coeurs.push(coeur(x,y,Math.cos(a)*v,Math.sin(a)*v-160,R(7,petit()?20:28),R(.3,.5)))}};
