@@ -379,23 +379,31 @@ async function fuit(e){
 non.addEventListener('click',e=>{e.preventDefault();fuit(e.detail?e:null)});
 
 /* ---------- Accepter ---------- */
-const VID='NmvVhovjJI0';
-// La musique est le fichier musique.mp3, posé à côté de index.html. S'il est introuvable, le lecteur YouTube prend le relais.
-let son=null,lecteur=null,pret=false,voulu=false,joue=false;
-const joueSon=()=>{if(!voulu||joue)return;if(son)son.play().catch(()=>{});else if(pret)try{lecteur.playVideo()}catch{}};
-function youtube(){
- if(!son)return;son=null;$('musique').innerHTML='<div id="yt"></div>';
- window.onYouTubeIframeAPIReady=()=>{lecteur=new YT.Player('yt',{videoId:VID,playerVars:{playsinline:1,rel:0,origin:location.origin},events:{onReady:()=>{pret=true;joueSon()},onStateChange:e=>{if(e.data===1)joue=true}}})};
- const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.append(sc);
-}
+// Musique : musique.mp3, posé à côté de index.html. Sinon on essaie les noms voisins, puis tout fichier audio du dépôt GitHub.
+let son=null,voulu=false,joue=false;
+const joueSon=()=>{if(son&&voulu&&!joue)son.play().catch(()=>{})};
 if(document.documentElement.dataset.music==='player'){
- $('musique').innerHTML='<button id="disque" aria-label="Lancer ou mettre en pause See You Again"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23" fill="#ff3d86"/><path id="icone" d="M18 13.5v19l15-9.500z" fill="#fff"/></svg><span><b>See You Again</b><small>Tyler, The Creator</small></span></button>';
- son=new Audio();son.preload='auto';son.addEventListener('error',youtube);
- const ic=()=>$('icone')?.setAttribute('d',son&&!son.paused?'M15 13h6v20h-6zM25 13h6v20h-6z':'M18 13.5v19l15-9.500z');
+ $('musique').innerHTML='<button id="disque" aria-label="Lancer ou mettre en pause See You Again"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23" fill="#ff3d86"/><path id="icone" d="M18 13.5v19l15-9.500z" fill="#fff"/></svg><span><b>See You Again</b><small id="artiste">Tyler, The Creator</small></span></button>';
+ son=new Audio();son.preload='auto';
+ const noms=['musique.mp3','Musique.mp3','musique.mp3.mp3','musique.MP3','MUSIQUE.mp3','music.mp3','musique.m4a'];
+ let n=0,cherche=false,illisible=false;
+ const essaie=()=>{son.src=noms[n++];son.load();joueSon()};
+ async function depot(){ // liste des fichiers du dépôt public qui héberge la page
+  const u=location.hostname.match(/^(.+)\.github\.io$/i)?.[1];if(!u)return[];
+  const d=location.pathname.split('/')[1],r=d&&!/\.html$/i.test(d)?d:location.hostname;
+  try{const j=await(await fetch(`https://api.github.com/repos/${u}/${r}/git/trees/HEAD?recursive=1`)).json();
+   return(j.tree||[]).map(f=>f.path).filter(f=>/\.(mp3|m4a|aac|wav|ogg)$/i.test(f)&&!noms.includes(f)).map(f=>f.split('/').map(encodeURIComponent).join('/'))}catch{return[]}
+ }
+ son.addEventListener('error',async()=>{
+  const f=noms[n-1];try{if((await fetch(f,{method:'HEAD'})).ok)illisible=true}catch{}
+  if(n>=noms.length&&!cherche){cherche=true;noms.push(...await depot())}
+  if(n<noms.length)essaie();else $('artiste').textContent=illisible?'Fichier audio illisible':'musique.mp3 introuvable';
+ });
+ const ic=()=>$('icone').setAttribute('d',son.paused?'M18 13.5v19l15-9.500z':'M15 13h6v20h-6zM25 13h6v20h-6z');
  for(const t of['play','pause','ended'])son.addEventListener(t,ic);
  son.addEventListener('playing',()=>{joue=true});
  $('disque').addEventListener('click',()=>{if(son.paused)son.play().catch(()=>{});else son.pause()});
- son.src='musique.mp3';
+ essaie();
  // si le navigateur bloque malgré tout, le prochain toucher de l'écran lance la musique
  for(const t of['pointerup','keydown'])addEventListener(t,e=>{if(!e.target.closest?.('#disque'))joueSon()});
 }else $('musique').remove();
